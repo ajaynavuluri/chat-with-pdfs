@@ -5,7 +5,7 @@ import streamlit as st
 from dotenv import load_dotenv
 from streamlit.errors import StreamlitSecretNotFoundError
 
-from rag.llm import LLMClient
+from rag.llm import LLMClient, OfflineLLMClient
 from rag.pipeline import RAGPipeline
 from rag.store import HybridStore
 
@@ -17,7 +17,13 @@ def streamlit_llm_config():
     try:
         return {
             key: st.secrets.get(key)
-            for key in ("OPENAI_API_KEY", "OPENAI_BASE_URL", "CHAT_MODEL", "EMBED_MODEL")
+            for key in (
+                "LLM_PROVIDER",
+                "OPENAI_API_KEY",
+                "OPENAI_BASE_URL",
+                "CHAT_MODEL",
+                "EMBED_MODEL",
+            )
         }
     except StreamlitSecretNotFoundError:
         return {}
@@ -28,9 +34,22 @@ st.title("📄 Chat with your PDFs")
 
 if "pipeline" not in st.session_state:
     store = HybridStore.load(INDEX_DIR) if Path(INDEX_DIR, "chunks.json").exists() else HybridStore()
-    st.session_state.pipeline = RAGPipeline(LLMClient(**streamlit_llm_config()), store)
+    llm_config = streamlit_llm_config()
+    provider = (llm_config.pop("LLM_PROVIDER") or os.getenv("LLM_PROVIDER", "offline")).lower()
+    if provider == "offline":
+        llm = OfflineLLMClient()
+    elif provider in ("ollama", "openai"):
+        if provider == "openai" and not (llm_config.get("OPENAI_API_KEY") or os.getenv("OPENAI_API_KEY")):
+            raise ValueError("Set OPENAI_API_KEY in the environment or Streamlit Secrets.")
+        llm = LLMClient(**llm_config)
+    else:
+        raise ValueError(f"Unsupported LLM_PROVIDER: {provider}")
+    st.session_state.pipeline = RAGPipeline(llm, store)
     st.session_state.messages = []
 pipeline: RAGPipeline = st.session_state.pipeline
+
+if isinstance(pipeline.llm, OfflineLLMClient):
+    st.info("Free offline mode: answers are matching PDF excerpts with citations, not AI-generated summaries.")
 
 with st.sidebar:
     st.header("Documents")

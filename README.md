@@ -2,15 +2,15 @@
 
 Ask questions about one or more PDFs and get answers with **page-level citations**.
 Built from scratch (no LangChain) so every step of the pipeline is visible and testable.
+The default offline mode is free and returns relevant excerpts rather than generated summaries.
 
 ## How it works
 ```
 PDF -> pages -> overlapping chunks (with source + page)
-    -> embeddings + BM25 index
-Question -> rewrite follow-ups using chat history
-         -> multi-query expansion (3 alternative phrasings)
+    -> local hashed vectors + BM25 index (offline mode)
+Question -> optional follow-up rewrite and multi-query expansion
          -> hybrid search (vector + BM25) fused with Reciprocal Rank Fusion
-         -> LLM answers ONLY from retrieved context, citing [file p.N]
+    -> cited excerpts (offline) or an LLM answer from retrieved context
 ```
 
 ## Features
@@ -18,7 +18,8 @@ Question -> rewrite follow-ups using chat history
 - Hybrid retrieval: dense vectors + BM25 keywords merged with RRF
 - Multi-query retrieval and chat-history-aware follow-up rewriting
 - Page citations and expandable source snippets in the UI
-- Works with OpenAI **or free local models via Ollama** (just change `.env`)
+- Free offline extractive mode; no API key or hosted model required
+- Optional local Ollama or OpenAI-compatible provider
 - Offline unit tests (fake LLM), retrieval evaluation script, Docker, GitHub Actions CI
 
 ## Run it
@@ -29,23 +30,26 @@ pip install -r requirements.txt
 streamlit run app.py
 ```
 
-By default, the app uses Ollama at `http://localhost:11434/v1` with `llama3.1`
-for chat and `nomic-embed-text` for embeddings. Install and start Ollama, then
-download the models before indexing PDFs:
+By default, the app uses free offline mode. For local Ollama instead, install
+and start Ollama, download the models, then set `LLM_PROVIDER=ollama` in `.env`:
 ```bash
 ollama pull llama3.1
 ollama pull nomic-embed-text
 ```
 
-To use OpenAI instead, create `.env` from `.env.example` and set your API key.
-You can override the Ollama URL or model names there as well.
+The Ollama URL and model names can also be set in `.env`. OpenAI is optional
+and may incur usage charges.
 
 ## Deploy publicly
 
-Push this project to a GitHub repository, then create an app from that repository
-in [Streamlit Community Cloud](https://share.streamlit.io/). Set the entry point
-to `app.py` and add your provider settings under the app's **Settings > Secrets**.
-For OpenAI, for example:
+Deploy this project from GitHub using [Streamlit Community Cloud](https://share.streamlit.io/);
+it is free and the entry point is `app.py`. The app uses free offline mode by
+default, so no API key or Secrets configuration is needed. It returns matching
+PDF excerpts with citations instead of AI-generated summaries.
+
+The local Ollama endpoint (`localhost:11434`) cannot be reached by a hosted app.
+To use another provider, configure it under the app's **Settings > Secrets**.
+For example, OpenAI uses:
 
 ```toml
 OPENAI_API_KEY = "your-api-key"
@@ -53,9 +57,8 @@ CHAT_MODEL = "gpt-4o-mini"
 EMBED_MODEL = "text-embedding-3-small"
 ```
 
-The local Ollama default (`localhost:11434`) is only reachable from your own
-computer; a hosted app needs a cloud-accessible OpenAI-compatible provider.
-Never commit API keys, `.env`, or your indexed PDF data.
+This optional provider may incur charges. Never commit API keys, `.env`, or
+your indexed PDF data.
 
 ## Test
 ```bash

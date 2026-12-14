@@ -1,4 +1,5 @@
 from rag.ingest import Chunk
+from rag.llm import OfflineLLMClient
 from rag.pipeline import RAGPipeline
 from rag.store import HybridStore, rrf
 
@@ -46,6 +47,14 @@ def test_follow_up_is_rewritten_using_history(llm):
 
 def test_empty_store_asks_for_upload(llm):
     assert "upload" in RAGPipeline(llm).ask("anything").text.lower()
+
+
+def test_offline_mode_returns_retrieved_excerpt_with_citation():
+    pipe = build(OfflineLLMClient())
+    answer = pipe.ask("How much did the Mars rover cost?", multi_query=False, top_k=2)
+
+    assert "2.5 billion dollars" in answer.text
+    assert "[space.pdf p.1]" in answer.text
 
 
 def test_index_survives_save_and_load(llm, tmp_path):
