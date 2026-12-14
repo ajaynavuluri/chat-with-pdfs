@@ -45,7 +45,9 @@ if "pipeline" not in st.session_state:
         if persist_index and Path(INDEX_DIR, "chunks.json").exists()
         else HybridStore()
     )
-    provider = (llm_config.pop("LLM_PROVIDER") or os.getenv("LLM_PROVIDER", "offline")).lower()
+    provider = (
+        llm_config.pop("LLM_PROVIDER", None) or os.getenv("LLM_PROVIDER", "offline")
+    ).lower()
     if provider == "offline":
         llm = OfflineLLMClient()
     elif provider in ("ollama", "openai"):
