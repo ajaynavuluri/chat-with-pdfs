@@ -14,7 +14,7 @@ Question -> optional follow-up rewrite and multi-query expansion
 ```
 
 ## Features
-- Multiple PDFs, persistent index on disk (`data/index`)
+- Multiple PDFs; disk persistence is opt-in (`PERSIST_INDEX=true`)
 - Hybrid retrieval: dense vectors + BM25 keywords merged with RRF
 - Multi-query retrieval and chat-history-aware follow-up rewriting
 - Page citations and expandable source snippets in the UI
@@ -48,6 +48,8 @@ default, so no API key or Secrets configuration is needed. It returns matching
 PDF excerpts with citations instead of AI-generated summaries.
 
 The local Ollama endpoint (`localhost:11434`) cannot be reached by a hosted app.
+Uploaded PDFs are session-only by default; do not enable shared-disk persistence
+for a public app.
 To use another provider, configure it under the app's **Settings > Secrets**.
 For example, OpenAI uses:
 

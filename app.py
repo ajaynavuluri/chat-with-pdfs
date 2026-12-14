@@ -1,4 +1,5 @@
 """Streamlit UI:  streamlit run app.py"""
+import os
 from pathlib import Path
 
 import streamlit as st
@@ -19,6 +20,7 @@ def streamlit_llm_config():
             key: st.secrets.get(key)
             for key in (
                 "LLM_PROVIDER",
+                "PERSIST_INDEX",
                 "OPENAI_API_KEY",
                 "OPENAI_BASE_URL",
                 "CHAT_MODEL",
@@ -32,9 +34,17 @@ def streamlit_llm_config():
 st.set_page_config(page_title="Chat with your PDFs", page_icon="📄")
 st.title("📄 Chat with your PDFs")
 
+llm_config = streamlit_llm_config()
+persist_index = str(
+    llm_config.get("PERSIST_INDEX") or os.getenv("PERSIST_INDEX", "false")
+).lower() in {"1", "true", "yes"}
+
 if "pipeline" not in st.session_state:
-    store = HybridStore.load(INDEX_DIR) if Path(INDEX_DIR, "chunks.json").exists() else HybridStore()
-    llm_config = streamlit_llm_config()
+    store = (
+        HybridStore.load(INDEX_DIR)
+        if persist_index and Path(INDEX_DIR, "chunks.json").exists()
+        else HybridStore()
+    )
     provider = (llm_config.pop("LLM_PROVIDER") or os.getenv("LLM_PROVIDER", "offline")).lower()
     if provider == "offline":
         llm = OfflineLLMClient()
@@ -57,10 +67,13 @@ with st.sidebar:
     if st.button("Index documents", disabled=not files):
         with st.spinner("Reading, chunking and embedding..."):
             total = sum(pipeline.ingest_pdf(f, f.name) for f in files)
-            pipeline.store.save(INDEX_DIR)
+            if persist_index:
+                pipeline.store.save(INDEX_DIR)
         st.success(f"Indexed {total} chunks.")
     if pipeline.store.chunks:
         st.caption("Indexed: " + ", ".join(pipeline.store.sources()))
+    if not persist_index:
+        st.caption("Uploaded PDFs stay in this session and are not saved to shared disk.")
     st.header("Settings")
     top_k = st.slider("Chunks to retrieve", 2, 10, 4)
     multi_query = st.toggle("Multi-query retrieval", value=True)
